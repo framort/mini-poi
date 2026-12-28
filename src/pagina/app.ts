@@ -40,6 +40,24 @@ let viaggio: Viaggio | null = null;
 
 const $ = <T extends Element = HTMLElement>(s: string, dentro: ParentNode = document) => dentro.querySelector<T>(s)!;
 const tutti = () => [...LUOGHI, ...miei];
+const scorrimento = (): ScrollBehavior => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+
+/** Come ritrovare un elemento dopo che la sua parte di pagina è stata ridisegnata. */
+function indirizzo(e: Element | null): string {
+  if (e?.matches('#mappa .tappa[data-id]')) return `#mappa .tappa[data-id="${e.getAttribute('data-id')}"]`;
+  if (!(e instanceof HTMLElement) || !e.closest('#pannello, #filtri')) return '';
+  if (e.id) return `#${e.id}`;
+  const nome = e.getAttribute('name');
+  if (nome) return `#pannello [name="${nome}"]`;
+  const dati = ['azione', 'id', 'vista', 'da', 'a', 'valore'].filter((k) => e.dataset[k] !== undefined).map((k) => `[data-${k}="${e.dataset[k]}"]`).join('');
+  return dati && `${e.closest('#pannello') ? '#pannello' : '#filtri'} ${dati}`;
+}
+const rimetti = (dove: string) => { if (dove) (document.querySelector<HTMLElement>(dove) ?? document.querySelector<SVGSVGElement>('#mappa'))?.focus({ preventScroll: true }); };
+function senzaPerdereIlFuoco(ridisegna: () => void) {
+  const dove = indirizzo(document.activeElement);
+  ridisegna();
+  if (document.activeElement === document.body) rimetti(dove);
+}
 const nomeCitta = (id: string) => CITTA.find((c) => c.id === id)!.nome;
 const NOMI_TIPO: Record<Tipo, string> = { sosta: 'Area di sosta', officina: 'Officina', magazzino: 'Magazzino', lavaggio: 'Lavaggio' };
 const PLURALI: Record<Tipo, string> = { sosta: 'Soste', officina: 'Officine', magazzino: 'Magazzini', lavaggio: 'Lavaggi' };
@@ -50,6 +68,11 @@ const dataNota = (iso: string) => (iso ? new Intl.DateTimeFormat('it-IT', { day:
 
 const mappa = creaMappa($<SVGSVGElement>('#mappa'), {
   tocca: (id) => scegli(id),
+  senzaMappa: () => {
+    const m = $('#senza-mappa');
+    m.hidden = false;
+    m.innerHTML = '<strong>La mappa non si è caricata.</strong><p>Il viaggio proposto e l’elenco dei punti funzionano lo stesso.</p><p class="bottoni"><button type="button" class="primo" data-azione="elenco">Apri l’elenco</button><button type="button" class="secondo" data-azione="ricarica">Riprova</button></p>';
+  },
   vuoto: (p) => {
     if (aggiunta) apriNuovo(inverso(p));
     else scegli('');
@@ -163,7 +186,8 @@ const vistaPunti = () => `<div class="punti-testa"><label><span class="solo-lett
   <div id="elenco">${elencoPunti()}</div>
   <p class="regole">I punti di partenza sono <strong>inventati</strong>. Quelli che aggiungi restano solo in questo browser.</p>`;
 
-function disegnaPannello() {
+const disegnaPannello = () => senzaPerdereIlFuoco(riempiPannello);
+function riempiPannello() {
   $('#pannello').innerHTML = `<div class="linguette" role="group" aria-label="Sezioni">
     <button type="button" data-azione="vista" data-vista="viaggio" aria-pressed="${vistaPannello === 'viaggio'}">Il viaggio</button>
     <button type="button" data-azione="vista" data-vista="punti" aria-pressed="${vistaPannello === 'punti'}">Punti <span>${tutti().length}</span></button>
@@ -183,6 +207,7 @@ function disegnaScheda() {
   const l = tutti().find((x) => x.id === scelto);
   box.hidden = !l;
   if (!l) return;
+  box.setAttribute('aria-label', `Scheda: ${l.nome}`);
   box.innerHTML = `<div class="s-testa">${bollo(l.tipo)}<p><span>${NOMI_TIPO[l.tipo]}</span><strong>${pulisci(l.nome)}</strong></p><button type="button" data-azione="chiudi-scheda" aria-label="Chiudi la scheda">×</button></div>
     ${l.servizi.length ? `<ul class="servizi">${servizi(l)}</ul>` : ''}
     ${l.posti ? `<p class="stalli"><b>${l.posti}</b> stalli per mezzi pesanti</p>` : ''}
@@ -191,13 +216,19 @@ function disegnaScheda() {
     ${l.mio ? `<button type="button" class="togli" data-azione="togli" data-id="${l.id}">Togli questo punto</button>` : ''}`;
 }
 
+/** Da dove si è aperta la scheda: lì torna il fuoco quando si chiude. */
+let daDove = '';
 function scegli(id: string) {
+  if (id && !scelto) daDove = indirizzo(document.activeElement) || '#mappa';
+  const eraDentro = $('#scheda').contains(document.activeElement);
   scelto = id;
   disegnaScheda();
   const l = tutti().find((x) => x.id === id);
   if (l) mappa.vai(l.posizione);
   disegnaMappa();
-  if (l && window.innerWidth < 900) $('.carta').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if (l && window.innerWidth < 900) $('.carta').scrollIntoView({ block: 'start', behavior: scorrimento() });
+  if (l) $('#scheda').focus({ preventScroll: true });
+  else if (eraDentro) rimetti(daDove);
 }
 
 /** Cambia il viaggio e ridisegna tutto tranne il modulo (per non perdere il cursore). */
@@ -206,14 +237,16 @@ function cambiato(riquadra = true, modulo = false) {
   scrivi(CHIAVI.scelte, JSON.stringify(scelte));
   calcola();
   if (modulo || vistaPannello === 'punti') disegnaPannello();
-  else {
+  else senzaPerdereIlFuoco(() => {
     $('#risposta').innerHTML = risposta();
     $('#esito').innerHTML = esito();
-  }
+  });
   disegnaMappa(riquadra);
 }
 
 // ---------- il camion ----------
+
+const ridisegnaEsito = () => senzaPerdereIlFuoco(() => ($('#esito').innerHTML = esito()));
 
 function ferma() {
   if (!animazione) return;
@@ -224,7 +257,7 @@ function ferma() {
 
 /** Il camion percorre la tratta; a ogni sosta si ferma un momento. */
 function parti() {
-  if (animazione) { ferma(); disegnaMappa(); $('#esito').innerHTML = esito(); return; }
+  if (animazione) { ferma(); disegnaMappa(); ridisegnaEsito(); return; }
   const v = viaggio!;
   const totale = v.km / CURVE;
   const fermate = [...v.soste.filter((s) => !s.prima).map((s) => s.km / CURVE), totale];
@@ -247,11 +280,11 @@ function parti() {
     camion = puntoA(strada!.punti, fatto);
     disegnaMappa();
     if (meta < fermate.length || attesa > 0) animazione = requestAnimationFrame(passo);
-    else { animazione = 0; $('#esito').innerHTML = esito(); }
+    else { animazione = 0; ridisegnaEsito(); }
   };
   animazione = requestAnimationFrame(passo);
   $('.parti').textContent = 'Ferma il camion';
-  if (window.innerWidth < 900) $('.carta').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if (window.innerWidth < 900) $('.carta').scrollIntoView({ block: 'start', behavior: scorrimento() });
 }
 
 // ---------- punto nuovo ----------
@@ -294,7 +327,10 @@ document.addEventListener('submit', (e) => {
     $<HTMLDialogElement>('#nuovo').close();
     disegnaFiltri();
     cambiato(false, true);
+    daDove = '#pannello [data-azione="aggiungi"]';
+    scelto = '';
     scegli(l.id);
+    daDove = '#pannello [data-azione="aggiungi"]';
     diAvviso(`Salvato: ${l.nome}.`);
   } catch (errore) {
     $('.errore', modulo).textContent = (errore as Error).message;
@@ -336,15 +372,24 @@ document.addEventListener('click', (e) => {
   } else if (azione === 'aggiungi') {
     modoAggiunta(true);
     $('.carta').scrollIntoView({ block: 'start' });
+    $('#mirino [data-azione="centro"]').focus({ preventScroll: true });
   } else if (azione === 'centro') apriNuovo(inverso(mappa.centro()));
-  else if (azione === 'annulla-aggiunta') modoAggiunta(false);
-  else if (azione === 'chiudi') $<HTMLDialogElement>('#nuovo').close();
+  else if (azione === 'annulla-aggiunta') { modoAggiunta(false); rimetti('#pannello [data-azione="aggiungi"]'); }
+  else if (azione === 'chiudi') { $<HTMLDialogElement>('#nuovo').close(); rimetti('#pannello [data-azione="aggiungi"]'); }
+  else if (azione === 'elenco' || azione === 'ricarica') {
+    if (azione === 'ricarica') return location.reload();
+    vistaPannello = 'punti';
+    disegnaPannello();
+    $('#pannello').scrollIntoView({ block: 'start', behavior: scorrimento() });
+    $('#cerca').focus({ preventScroll: true });
+  }
   else if (azione === 'togli') {
     miei = miei.filter((l) => l.id !== id);
     scrivi(CHIAVI.miei, JSON.stringify(miei));
     scelto = '';
     disegnaScheda();
     cambiato(false, true);
+    rimetti(vistaPannello === 'punti' ? '#cerca' : '#mappa');
     diAvviso('Punto tolto.');
   }
 });
@@ -364,8 +409,9 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  if (aggiunta) modoAggiunta(false);
-  else if (scelto) scegli('');
+  if ($<HTMLDialogElement>('#nuovo').open) return;
+  if (aggiunta) { modoAggiunta(false); rimetti('#pannello [data-azione="aggiungi"]'); }
+  else if (scelto) { scegli(''); rimetti(daDove); }
 });
 
 // ---------- tema ----------

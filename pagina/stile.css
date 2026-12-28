@@ -65,6 +65,9 @@ button{cursor:pointer}
 #mappa:active{cursor:grabbing}
 #mappa:focus-visible{outline-offset:-4px}
 .aggiunta #mappa{cursor:crosshair}
+.senza-mappa{position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(360px,calc(100% - 32px));background:var(--scheda);border:1px solid var(--bordo-campo);border-radius:16px;box-shadow:var(--ombra);padding:16px;display:flex;flex-direction:column;gap:10px}
+.senza-mappa strong{font:700 1.2rem/1.2 var(--serif)}
+.senza-mappa .bottoni{flex-wrap:wrap;justify-content:flex-start}
 .m-terra .costa{fill:none;stroke:var(--costa);stroke-width:5px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .m-terra .suolo{fill:var(--terra)}
 .m-terra .confini{fill:none;stroke:var(--confine);stroke-width:1px;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
@@ -76,7 +79,6 @@ button{cursor:pointer}
 .m-citta text{font:600 12.5px MPSans,sans-serif;fill:light-dark(#465048,#aab4cd);paint-order:stroke;stroke:var(--terra);stroke-width:3.5px;stroke-linejoin:round}
 .m-citta .in text{fill:var(--testo)}
 .m-citta .capo circle{fill:var(--scheda);stroke:var(--filo);stroke-width:3.5px}
-.m-citta .capo text{font:700 17px MPSerif,serif}
 .m-punti g,.m-soste g{cursor:pointer;outline:none}
 .bersaglio{fill:transparent}
 .m-punti text{font:700 11px MPSans,sans-serif;text-anchor:middle;fill:#fff;pointer-events:none}
@@ -98,8 +100,10 @@ button{cursor:pointer}
 .tappa.notte text{fill:light-dark(#fff,#0a0f1e)}
 .tappa.manca path{fill:var(--scheda);stroke:var(--filo);stroke-dasharray:4 3}
 .tappa.manca text{fill:var(--testo)}
-.tappa .bandiera rect{fill:var(--scheda);stroke:var(--filo);stroke-width:1.5px}
-.tappa .bandiera text,.tappa.notte .bandiera text{fill:var(--testo);font:700 12.5px MPSans,sans-serif}
+.m-nomi{pointer-events:none}
+.m-nomi text.capo{font:700 17px MPSerif,serif;fill:var(--testo);paint-order:stroke;stroke:var(--terra);stroke-width:4px;stroke-linejoin:round}
+.m-nomi .bandiera rect{fill:var(--scheda);stroke:var(--filo);stroke-width:1.5px}
+.m-nomi text.sera{fill:var(--testo);font:700 12.5px MPSans,sans-serif}
 .tappa.scelto{filter:drop-shadow(0 0 6px var(--filo))}
 .m-punti g:focus-visible .bersaglio,.m-soste g:focus-visible .bersaglio{stroke:var(--testo);stroke-width:2.5px}
 .m-camion>g>circle:first-child{fill:var(--scheda);stroke:var(--filo);stroke-width:2.5px}

@@ -1,5 +1,6 @@
 // La mappa: contorni, tratta, punti raggruppati, sosta e camion. Disegna in SVG;
 // le misure dei segni restano in pixel a qualunque zoom.
+import { scegliLato, sovrappone, type Box, type Lato } from '../etichette.js';
 import { raggruppa, type Luogo } from '../luoghi.js';
 import { proietta, type Punto } from '../proiezione.js';
 import { CITTA } from '../strade.js';
@@ -18,7 +19,7 @@ export type Disegno = {
   camion: Punto | null;
 };
 
-type Eventi = { tocca(id: string): void; vuoto(p: Punto2): void };
+type Eventi = { tocca(id: string): void; vuoto(p: Punto2): void; senzaMappa(): void };
 type Punto2 = [number, number];
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -28,8 +29,6 @@ export function creaMappa(svg: SVGSVGElement, eventi: Eventi) {
   let vista: Vista = { x: 0, y: 0, scala: 5 };
   let dati: Disegno | null = null;
   let vicini = new Set<string>();
-  type Box = [number, number, number, number];
-  const tocca = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
   let [largo, alto] = [svg.clientWidth, svg.clientHeight];
 
   const strato = (classe: string) => {
@@ -43,10 +42,18 @@ export function creaMappa(svg: SVGSVGElement, eventi: Eventi) {
   const citta = strato('m-citta');
   const punti = strato('m-punti');
   const soste = strato('m-soste');
+  // partenza, arrivo e «stanotte» stanno sopra a tutti i segni: non li copre niente
+  const nomi = strato('m-nomi');
+  const righello = document.createElement('canvas').getContext('2d')!;
+  const misura = (testo: string, font: string) => ((righello.font = font), Math.ceil(righello.measureText(testo).width));
+  Promise.all([document.fonts.load('700 17px MPSerif'), document.fonts.load('600 12.5px MPSans')]).then(() => disegna());
   const camion = strato('m-camion');
 
   fetch('mappa.json')
-    .then((r) => r.json() as Promise<{ terra: string; confini: string }>)
+    .then((r) => {
+      if (!r.ok) throw new Error(`mappa.json: ${r.status}`);
+      return r.json() as Promise<{ terra: string; confini: string }>;
+    })
     .then((m) => {
       terra.innerHTML = '<path class="costa"/><path class="suolo"/><path class="confini"/>';
       terra.children[0]!.setAttribute('d', m.terra);
@@ -55,7 +62,7 @@ export function creaMappa(svg: SVGSVGElement, eventi: Eventi) {
     })
     .catch(() => {
       terra.innerHTML = '';
-      svg.setAttribute('data-senza-mappa', '');
+      eventi.senzaMappa();
     });
 
   const metri = (p: Punto) => proietta(p);
@@ -69,14 +76,42 @@ export function creaMappa(svg: SVGSVGElement, eventi: Eventi) {
     svg.setAttribute('viewBox', `${vista.x - (largo / 2) * vista.scala} ${vista.y - (alto / 2) * vista.scala} ${largo * vista.scala} ${alto * vista.scala}`);
     if (!dati) return;
     const d = dati;
+    // ridisegnando i segni, chi usa la tastiera non deve perdere il posto
+    const attivo = document.activeElement;
+    const fuoco = attivo && attivo !== svg && svg.contains(attivo) ? (attivo.getAttribute('data-id') ?? '') : null;
     const linea = d.tratta.map((p, i) => `${i ? 'L' : 'M'}${metri(p).map((v) => v.toFixed(1)).join(' ')}`).join('');
     tratta.innerHTML = `<path class="sotto" d="${linea}"/><path class="filo" d="${linea}"/>`;
 
     // prima i segni: i nomi delle città si scansano
     const occupati: Box[] = d.soste.map((t) => { const [x, y] = px(t.luogo?.posizione ?? t.dove); return [x - 15, y - 40, x + 15, y + 2]; });
-    const prima = d.soste.find((t) => t.tipo === 'notte');
-    if (prima) { const [x, y] = px(prima.luogo?.posizione ?? prima.dove); occupati.push([x - 36, y - 68, x + 36, y - 42]); }
-    occupati.push([0, 0, largo, 60]);
+    occupati.push([0, 0, largo, 60], [largo - 58, alto - 162, largo, alto], [0, alto - 26, 170, alto]);
+    const capo = (id: string) => id === d.citta[0] || id === d.citta.at(-1);
+    const scritte = CITTA.filter((c) => d.citta.includes(c.id) || vista.scala < 3.2 || PRINCIPALI.has(c.id))
+      .sort((a, b) => Number(capo(b.id)) - Number(capo(a.id)) || Number(d.citta.includes(b.id)) - Number(d.citta.includes(a.id)));
+    const area = { largo, alto };
+    const scritta = (box: Box, testo: string, classe: string) => `<text class="${classe}" x="${((box[0] + box[2]) / 2).toFixed(1)}" y="${((box[1] + box[3]) / 2 + (classe === 'capo' ? 6 : 4.5)).toFixed(1)}" text-anchor="middle">${testo}</text>`;
+    const inCima: string[] = [];
+    for (const c of scritte.filter((c) => capo(c.id))) {
+      const [x, y] = px(c.p);
+      if (fuori([x, y], 0)) continue;
+      const { box } = scegliLato({ x, y, largo: misura(c.nome, '700 17px MPSerif') + 6, alto: 24, stacco: { x: 9, y: 8 } }, occupati, area);
+      occupati.push(box);
+      inCima.push(`<g transform="${qui(mondo(vista, largo, alto, [0, 0]))}">${scritta(box, c.nome, 'capo')}</g>`);
+    }
+    const notte = d.soste.find((t) => t.tipo === 'notte');
+    if (notte) {
+      const [x, y] = px(notte.luogo?.posizione ?? notte.dove);
+      if (!fuori([x, y], 0)) {
+        const lati: Lato[] = ['sopra', 'destra', 'sinistra', 'sotto'];
+        const { box } = scegliLato({ x, y: y - 20, largo: 68, alto: 22, stacco: { x: 18, y: 23 } }, occupati, area, lati);
+        occupati.push(box);
+        inCima.push(`<g class="bandiera" transform="${qui(mondo(vista, largo, alto, [0, 0]))}"><rect x="${box[0].toFixed(1)}" y="${box[1].toFixed(1)}" width="68" height="22" rx="11"/>${scritta(box, 'stanotte', 'sera')}</g>`);
+      }
+    }
+    nomi.innerHTML = inCima.join('');
+    // nessun altro nome sopra il pallino di un'altra città
+    for (const c of scritte) { const [x, y] = px(c.p); occupati.push([x - 5, y - 5, x + 5, y + 5]); }
+
     const usati = new Set(d.soste.map((t) => t.luogo?.id));
     const liberi = d.luoghi
       .filter((l) => !usati.has(l.id))
@@ -89,7 +124,7 @@ export function creaMappa(svg: SVGSVGElement, eventi: Eventi) {
         const centro = mondo(vista, largo, alto, [g.x, g.y]);
         occupati.push([g.x - 13, g.y - 13, g.x + 13, g.y + 13]);
         if (g.membri.length > 1) {
-          return `<g class="gruppo" tabindex="0" role="button" data-gruppo="${g.x.toFixed(0)},${g.y.toFixed(0)}" aria-label="${g.membri.length} punti vicini: ingrandisci" transform="${qui(centro)}"><circle class="bersaglio" r="20"/><circle class="fondo" r="13"/><text y="4.5">${g.membri.length}</text></g>`;
+          return `<g class="gruppo" tabindex="-1" role="button" data-gruppo="${g.x.toFixed(0)},${g.y.toFixed(0)}" aria-label="${g.membri.length} punti vicini: ingrandisci" transform="${qui(centro)}"><circle class="bersaglio" r="20"/><circle class="fondo" r="13"/><text y="4.5">${g.membri.length}</text></g>`;
         }
         const l = g.membri[0]!.l;
         return pin(l, centro, l.id === d.scelto);
@@ -97,36 +132,23 @@ export function creaMappa(svg: SVGSVGElement, eventi: Eventi) {
       .join('');
     const gruppi = disegnaGruppi(liberi.filter((p) => !lontano(p.l)));
 
-    const capo = (id: string) => id === d.citta[0] || id === d.citta.at(-1);
-    const scritte = CITTA.filter((c) => d.citta.includes(c.id) || vista.scala < 3.2 || PRINCIPALI.has(c.id))
-      .sort((a, b) => Number(capo(b.id)) - Number(capo(a.id)) || Number(d.citta.includes(b.id)) - Number(d.citta.includes(a.id)));
-    // nessun nome sopra il pallino di un'altra città
-    for (const c of scritte) { const [x, y] = px(c.p); occupati.push([x - 4, y - 4, x + 4, y + 4]); }
     citta.innerHTML = scritte
       .map((c) => {
         const [x, y] = px(c.p);
         if (fuori([x, y], 0)) return '';
-        const lungo = c.nome.length * (capo(c.id) ? 9 : 6.6) + 4;
-        const posti: [string, number, number, Box][] = [
-          ['start', 10, 4, [x + 8, y - 9, x + 10 + lungo, y + 7]],
-          ['end', -10, 4, [x - 10 - lungo, y - 9, x - 8, y + 7]],
-          ['middle', 0, 20, [x - lungo / 2, y + 8, x + lungo / 2, y + 24]],
-          ['middle', 0, -11, [x - lungo / 2, y - 25, x + lungo / 2, y - 8]],
-        ];
-        // partenza e arrivo si cercano posto anche più in là
-        if (capo(c.id)) {
-          for (const d of [26, 44]) posti.push(['end', -d, 4, [x - d - lungo, y - 9, x - d, y + 7]], ['start', d, 4, [x + d, y - 9, x + d + lungo, y + 7]], ['middle', 0, d + 8, [x - lungo / 2, y + d - 4, x + lungo / 2, y + d + 12]]);
-        }
-        const posto = posti.find(([, , , b]) => b[0] > 2 && b[2] < largo - 2 && !occupati.some((o) => tocca(o, b)));
-        if (!posto && !capo(c.id)) return '';
-        const [ancora, dx, dy, box] = posto ?? posti[0]!;
-        occupati.push(box);
-        return `<g transform="${qui(metri(c.p))}" class="${d.citta.includes(c.id) ? 'in' : ''}${capo(c.id) ? ' capo' : ''}"><circle r="${capo(c.id) ? 6 : 2.5}"/><text x="${dx}" y="${dy}" text-anchor="${ancora}">${c.nome}</text></g>`;
+        const segno = `<circle r="${capo(c.id) ? 6 : 2.5}"/>`;
+        const classe = `${d.citta.includes(c.id) ? 'in' : ''}${capo(c.id) ? ' capo' : ''}`;
+        if (capo(c.id)) return `<g transform="${qui(metri(c.p))}" class="${classe}">${segno}</g>`;
+        const posto = scegliLato({ x, y, largo: misura(c.nome, '600 12.5px MPSans') + 4, alto: 16, stacco: { x: 8, y: 6 } }, occupati, area);
+        if (!posto.libero || Math.hypot((posto.box[0] + posto.box[2]) / 2 - x, (posto.box[1] + posto.box[3]) / 2 - y) > 60) return '';
+        occupati.push(posto.box);
+        const [x1, y1, x2, y2] = posto.box;
+        return `<g transform="${qui(metri(c.p))}" class="${classe}">${segno}<text x="${((x1 + x2) / 2 - x).toFixed(1)}" y="${((y1 + y2) / 2 - y + 4.5).toFixed(1)}" text-anchor="middle">${c.nome}</text></g>`;
       })
       .join('');
 
     const sfondo = liberi
-      .filter((p) => lontano(p.l) && !occupati.some((o) => p.x > o[0] - 4 && p.x < o[2] + 4 && p.y > o[1] - 4 && p.y < o[3] + 4))
+      .filter((p) => lontano(p.l) && !occupati.some((o) => sovrappone(o, [p.x - 4, p.y - 4, p.x + 4, p.y + 4])))
       .map((p) => `<g class="punto ${p.l.tipo}" data-id="${p.l.id}" transform="${qui(metri(p.l.posizione))}"><circle class="bersaglio" r="14"/><circle class="fondo" r="3.5"/></g>`)
       .join('');
     punti.innerHTML = sfondo + gruppi;
@@ -137,17 +159,18 @@ export function creaMappa(svg: SVGSVGElement, eventi: Eventi) {
       .map((s) => {
         const p = metri(s.luogo?.posizione ?? s.dove);
         const nome = s.luogo?.nome ?? 'nessun punto segnato';
-        return `<g class="tappa ${s.tipo}${s.luogo ? '' : ' manca'}${s.luogo?.id === d.scelto ? ' scelto' : ''}" tabindex="0" role="button" ${s.luogo ? `data-id="${s.luogo.id}"` : ''} aria-label="Sosta ${s.n}, ${s.tipo}: ${pulisci(nome)}" transform="${qui(p)}"><circle class="bersaglio" r="22"/><path d="M0 0C-4-9-14-13-14-24a14 14 0 1 1 28 0C14-13 4-9 0 0Z"/><text y="-19.5">${s.n}</text>${s.n === stanotte ? '<g class="bandiera"><rect x="-34" y="-66" width="68" height="22" rx="11"/><text y="-50.5">stanotte</text></g>' : ''}</g>`;
+        return `<g class="tappa ${s.tipo}${s.luogo ? '' : ' manca'}${s.luogo?.id === d.scelto ? ' scelto' : ''}" tabindex="0" role="button" ${s.luogo ? `data-id="${s.luogo.id}"` : ''} aria-label="Sosta ${s.n}, ${s.tipo}: ${pulisci(nome)}" transform="${qui(p)}"><circle class="bersaglio" r="22"/><path d="M0 0C-4-9-14-13-14-24a14 14 0 1 1 28 0C14-13 4-9 0 0Z"/><text y="-19.5">${s.n}</text></g>`;
       })
       .join('');
 
     camion.innerHTML = d.camion
       ? `<g transform="${qui(metri(d.camion))}"><circle r="15"/><path d="M-9-5H2v9H-9zM3-2h4l3 3v3H3z"/><circle class="ruota" cx="-5" cy="5" r="2"/><circle class="ruota" cx="6" cy="5" r="2"/></g>`
       : '';
+    if (fuoco !== null) (soste.querySelector<SVGElement>(`[data-id="${fuoco}"]`) ?? svg).focus({ preventScroll: true });
   }
 
   function pin(l: Luogo, p: Punto2, scelto: boolean) {
-    return `<g class="pin ${l.tipo}${scelto ? ' scelto' : ''}${l.mio ? ' mio' : ''}" tabindex="0" role="button" data-id="${l.id}" aria-label="${pulisci(l.nome)}, ${l.tipo}${l.servizi.includes('sorvegliato') ? ', sorvegliata' : ''}" transform="${qui(p)}"><circle class="bersaglio" r="20"/><circle class="fondo" r="${scelto ? 13 : 10}"/>${l.servizi.includes('sorvegliato') ? '<circle class="guardia" r="13.5"/>' : ''}<text y="4">${LETTERE[l.tipo]}</text></g>`;
+    return `<g class="pin ${l.tipo}${scelto ? ' scelto' : ''}${l.mio ? ' mio' : ''}" tabindex="-1" role="button" data-id="${l.id}" aria-label="${pulisci(l.nome)}, ${l.tipo}${l.servizi.includes('sorvegliato') ? ', sorvegliata' : ''}" transform="${qui(p)}"><circle class="bersaglio" r="20"/><circle class="fondo" r="${scelto ? 13 : 10}"/>${l.servizi.includes('sorvegliato') ? '<circle class="guardia" r="13.5"/>' : ''}<text y="4">${LETTERE[l.tipo]}</text></g>`;
   }
 
   // ---------- gesti ----------

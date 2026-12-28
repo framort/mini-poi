@@ -20,14 +20,15 @@
 </header>
 <main class="app">
   <section class="carta" aria-label="Mappa">
-    <svg id="mappa" tabindex="0" role="group" aria-label="Mappa d’Europa. Frecce per spostarti, più e meno per ingrandire."></svg>
     <div class="filtri" id="filtri" role="group" aria-label="Cosa mostrare"></div>
     <div class="comandi">
       <button type="button" data-azione="piu" aria-label="Ingrandisci">+</button>
       <button type="button" data-azione="meno" aria-label="Rimpicciolisci">−</button>
       <button type="button" data-azione="tutta" aria-label="Mostra tutta la tratta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
     </div>
-    <div class="scheda" id="scheda" hidden></div>
+    <svg id="mappa" tabindex="0" role="group" aria-label="Mappa d’Europa. Frecce per spostarti, più e meno per ingrandire. Con Tab si passa fra le soste del viaggio; tutti i punti sono anche nell’elenco «Punti»."></svg>
+    <div class="senza-mappa" id="senza-mappa" role="alert" hidden></div>
+    <div class="scheda" id="scheda" role="dialog" tabindex="-1" hidden></div>
     <p class="mirino" id="mirino" hidden></p>
     <p class="credito">Made with Natural Earth</p>
   </section>
