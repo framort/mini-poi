@@ -4,7 +4,7 @@
 
 ## [▶ Provalo nel browser](https://framort.github.io/mini-poi/)
 
-[![La mappa d’Europa con il viaggio Rotterdam–Verona e la sosta proposta per la notte](immagini/mappa.png)](https://framort.github.io/mini-poi/)
+[![La mappa d’Europa con il viaggio da Rotterdam a Verona e la sosta proposta per la notte](immagini/mappa.png)](https://framort.github.io/mini-poi/)
 
 Scegli da dove parti e dove vai: la pagina percorre la strada e ti dice dove fare la pausa e dove passare la notte, prima che finiscano le ore.
 
@@ -24,7 +24,7 @@ Scegli da dove parti e dove vai: la pagina percorre la strada e ti dice dove far
 <img src="immagini/telefono.png" width="720" alt="Sul telefono: la mappa e la sosta di stanotte, di giorno e di notte">
 </p>
 
-![La tratta Berlino–Bari in modalità notte](immagini/notte.png)
+![La tratta da Berlino a Bari in modalità notte](immagini/notte.png)
 
 ## Le regole usate
 

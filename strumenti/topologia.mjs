@@ -42,7 +42,7 @@ export function leggiColonna(b, nome) {
   throw new Error(`colonna assente: ${nome}`);
 }
 
-/** Sutherland–Hodgman contro [xmin, ymin, xmax, ymax]. */
+/** Sutherland-Hodgman contro [xmin, ymin, xmax, ymax]. */
 export function ritaglia(anelloChiuso, [x0, y0, x1, y1]) {
   let punti = anelloChiuso.slice(0, -1);
   for (const [asse, limite, verso] of [[0, x0, 1], [0, x1, -1], [1, y0, 1], [1, y1, -1]]) {
@@ -155,7 +155,7 @@ function douglas(punti, tolleranza) {
   return [...douglas(punti.slice(0, lontano + 1), tolleranza).slice(0, -1), ...douglas(punti.slice(lontano), tolleranza)];
 }
 
-/** Douglas–Peucker con gli estremi fissi; un arco chiuso si spezza in tre. */
+/** Douglas-Peucker con gli estremi fissi; un arco chiuso si spezza in tre. */
 export function semplifica(arco, tolleranza) {
   if (arco.length < 4 || chiave(arco[0]) !== chiave(arco.at(-1))) return douglas(arco, tolleranza);
   const n = arco.length - 1;

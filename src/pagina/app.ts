@@ -166,7 +166,7 @@ function vistaViaggio() {
     <label class="ore"><span>Oggi hai già guidato <output>${scelte.guidati ? durata(scelte.guidati) : 'niente'}</output></span><input type="range" name="guidati" min="0" max="540" step="30" value="${scelte.guidati}"></label>
     <label class="parto"><span>Parto alle</span><select name="partenza">${Array.from({ length: 36 }, (_, i) => 240 + i * 30).map((m) => `<option value="${m}"${m === scelte.partenza ? ' selected' : ''}>${ora(m)}</option>`).join('')}</select></label>
   </form>
-  <p class="esempi">Prova: ${ESEMPI.map(([a, b]) => `<button type="button" data-azione="esempio" data-da="${a}" data-a="${b}">${nomeCitta(a)} – ${nomeCitta(b)}</button>`).join('')}</p>
+  <p class="esempi">Prova: ${ESEMPI.map(([a, b]) => `<button type="button" data-azione="esempio" data-da="${a}" data-a="${b}">da ${nomeCitta(a)} a ${nomeCitta(b)}</button>`).join('')}</p>
   <div id="esito">${esito()}</div>
   <p class="regole">Regole <strong>semplificate</strong>: pausa di ${durata(REGOLE.pausa)} entro ${durata(REGOLE.blocco)} di guida, ${durata(REGOLE.giorno)} al giorno, ${durata(REGOLE.riposo)} di riposo, ${REGOLE.kmOra} km/h. Non è uno strumento per rispettare la legge.</p>`;
 }
