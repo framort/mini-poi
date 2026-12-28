@@ -1,0 +1,21 @@
+{
+  "name": "mini-poi",
+  "version": "1.0.0",
+  "description": "Dove mi fermo stanotte? Mappa di punti utili per chi guida un camion, con dati inventati.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "tipi": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.pagina.json",
+    "avvia": "npm run build && node strumenti/servi.mjs",
+    "mappa": "node strumenti/mappa.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

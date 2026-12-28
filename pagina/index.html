@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Dove mi fermo stanotte? · mappa di esempio per chi guida un camion</title>
+<meta name="description" content="Scegli partenza e arrivo: la pagina propone dove fermarti prima che finiscano le ore di guida. Punti inventati, regole semplificate.">
+<link rel="icon" href="icona.svg">
+<link rel="stylesheet" href="stile.css">
+<script src="tema.js"></script>
+<script type="module" src="js/pagina/app.js"></script>
+</head>
+<body>
+<a class="salta" href="#pannello">Vai al viaggio</a>
+<header class="testata">
+  <h1>Dove mi fermo stanotte?</h1>
+  <p class="nota">Mappa di esempio · <strong>dati inventati</strong></p>
+  <button type="button" class="tema" id="tema"><span></span></button>
+</header>
+<main class="app">
+  <section class="carta" aria-label="Mappa">
+    <svg id="mappa" tabindex="0" role="group" aria-label="Mappa d’Europa. Frecce per spostarti, più e meno per ingrandire."></svg>
+    <div class="filtri" id="filtri" role="group" aria-label="Cosa mostrare"></div>
+    <div class="comandi">
+      <button type="button" data-azione="piu" aria-label="Ingrandisci">+</button>
+      <button type="button" data-azione="meno" aria-label="Rimpicciolisci">−</button>
+      <button type="button" data-azione="tutta" aria-label="Mostra tutta la tratta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+    <div class="scheda" id="scheda" hidden></div>
+    <p class="mirino" id="mirino" hidden></p>
+    <p class="credito">Made with Natural Earth</p>
+  </section>
+  <section class="pannello" id="pannello" tabindex="-1" aria-label="Il viaggio e i punti">
+    <noscript><p>Questa pagina di prova ha bisogno di JavaScript.</p></noscript>
+  </section>
+</main>
+<dialog id="nuovo" aria-labelledby="nuovo-titolo"></dialog>
+<div id="avviso" role="status" aria-live="polite"></div>
+</body>
+</html>
